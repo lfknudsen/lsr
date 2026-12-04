@@ -220,18 +220,60 @@ Options:
             entries
         })
         .map(|entries| {
+            const HEADER_SIZE: &str = "                SIZE";
+            const HEADER_MOD: &str = "           MODIFIED";
+            const HEADER_NAME: &str = "NAME";
+            const LINE: &str = "─";
+            const BORDER_DELIM: &str = "─┬─";
+            const HEADER_DELIM: &str = "   ";
+            let header: String = format!(
+                "\x1b[1m{}{}{}{}{}\x1b[0m",
+                HEADER_SIZE, HEADER_DELIM, HEADER_MOD, HEADER_DELIM, HEADER_NAME
+            );
+            println!(
+                "{}\n{}{}{}{}{}",
+                header,
+                LINE.repeat(HEADER_SIZE.len()),
+                BORDER_DELIM,
+                LINE.repeat(HEADER_MOD.len()),
+                BORDER_DELIM,
+                LINE.repeat(HEADER_NAME.len() * 4)
+            );
+            const COLUMN: &str = " │ ";
+
             // 20 = max # of digits in 64-bit integer
             entries.directories.iter().for_each(|entry: &Entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
-                println!("{:>20}   {}   \x1b[94m{}\x1b[0m", "", mod_time.format(TIME_FMT), entry);
+                println!(
+                    "{:>20}{}{}{}\x1b[94m{}\x1b[0m",
+                    "",
+                    COLUMN,
+                    mod_time.format(TIME_FMT),
+                    COLUMN,
+                    entry,
+                );
             });
             entries.files.iter().for_each(|entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
-                println!("{:>20}   {}   {}", entry.len, mod_time.format(TIME_FMT), entry);
+                println!(
+                    "{:>20}{}{}{}{}",
+                    entry.len,
+                    COLUMN,
+                    mod_time.format(TIME_FMT),
+                    COLUMN,
+                    entry,
+                );
             });
             entries.others.iter().for_each(|entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
-                println!("{:>20}   {}   \x1b[95m{}\x1b[0m", "", mod_time.format(TIME_FMT), entry);
+                println!(
+                    "{:>20}{}{}{}\x1b[95m{}\x1b[0m",
+                    "",
+                    COLUMN,
+                    mod_time.format(TIME_FMT),
+                    COLUMN,
+                    entry,
+                );
             });
         });
     match res {
