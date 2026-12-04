@@ -1,8 +1,5 @@
 use std::{
-    fmt,
-    fs::{self, DirEntry},
-    io::Error,
-    process::exit,
+    cmp::Ordering, fmt, fs::{self, DirEntry}, io::Error, process::exit,
 };
 
 struct Entry {
@@ -31,6 +28,14 @@ impl fmt::Display for Entry {
     }
 }
 
+fn compare_name_asc(a: &Entry, b: &Entry) -> Ordering {
+    a.name.cmp(&b.name)
+}
+
+fn compare_name_des(a: &Entry, b: &Entry) -> Ordering {
+    compare_name_asc(b, a)
+}
+
 struct DirEntries {
     max_size_width: usize,
     files: Vec<Entry>,
@@ -41,9 +46,9 @@ struct DirEntries {
 impl DirEntries {
     fn new() -> DirEntries {
         return DirEntries {
-            files: Vec::new(),
-            directories: Vec::new(),
-            others: Vec::new(),
+            files:          Vec::new(),
+            directories:    Vec::new(),
+            others:         Vec::new(),
             max_size_width: 0,
         };
     }
@@ -83,11 +88,42 @@ fn walk(
 }
 
 fn main() {
+    let args = std::env::args().skip(1).collect::<Vec<String>>();
+    let mut sort_choice: fn(&Entry, &Entry) -> std::cmp::Ordering = compare_name_asc;
+    if args.len() > 0 {
+        if args[0] == "-h" || args[1] == "--help" {
+            println!("Usage: lsr [OPTIONS]
+     
+Options:
+-h, --help        Print this help message and exit.
+-s <order>        Set the sort order. Acceptable options are:
+                    'na': By name, ascending.
+                    'nd': By name, descending.
+");
+            exit(0);
+        }
+
+        if args.len() > 1 {
+            if args[0] == "-s" {
+                sort_choice = match args[1].as_str() {
+                    "nd" => compare_name_des,
+                    _ => compare_name_asc
+                };
+            }
+        }
+    }
+
+
     let res = fs::read_dir(".")
         .and_then(|v| v.fold(Ok(DirEntries::new()), walk))
+        .map(|mut entries| {
+            entries.directories.sort_by(sort_choice);
+            entries.files.sort_by(sort_choice);
+            entries.others.sort_by(sort_choice);
+            entries
+        })
         .map(|entries| {
             // 20 = max # of digits in 64-bit integer
-
             entries.directories.iter().for_each(|entry: &Entry| {
                 println!("{:>20}   \x1b[94m{}\x1b[0m", "", entry);
             });
