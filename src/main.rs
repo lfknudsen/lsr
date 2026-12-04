@@ -4,7 +4,7 @@ use std::{
 
 struct Entry {
     name: String,
-    size: String,
+    len:  u64,
 }
 
 impl Entry {
@@ -12,12 +12,12 @@ impl Entry {
         let filename = dir_entry.file_name();
         let name = filename.to_str().unwrap_or("Unknown name");
 
-        let size_string = dir_entry
+        let sz = dir_entry
             .metadata()
-            .map_or(String::from(""), |m| m.len().to_string());
+            .map_or(0, |m| m.len());
         return Entry {
             name: String::from(name),
-            size: size_string,
+            len: sz,
         };
     }
 }
@@ -34,6 +34,23 @@ fn compare_name_asc(a: &Entry, b: &Entry) -> Ordering {
 
 fn compare_name_des(a: &Entry, b: &Entry) -> Ordering {
     compare_name_asc(b, a)
+}
+
+fn compare_size_asc(a: &Entry, b: &Entry) -> Ordering {
+    a.len.cmp(&b.len)
+}
+
+fn compare_size_des(a: &Entry, b: &Entry) -> Ordering {
+    compare_size_asc(b, a)
+}
+
+fn count_digits(mut num: u64) -> usize {
+    let mut output = 1;
+    while num >= 10 {
+        output += 1;
+        num /= 10;
+    }
+    output
 }
 
 struct DirEntries {
@@ -55,9 +72,9 @@ impl DirEntries {
 
     fn push(&mut self, item: &DirEntry) {
         let new_entry = Entry::new(item);
-        let length = new_entry.size.len();
-        if length > self.max_size_width {
-            self.max_size_width = length;
+        let digits = count_digits(new_entry.len);
+        if digits > self.max_size_width {
+            self.max_size_width = digits;
         }
         let meta_result = item.file_type();
         match meta_result {
@@ -99,6 +116,8 @@ Options:
 -s <order>        Set the sort order. Acceptable options are:
                     'na': By name, ascending.
                     'nd': By name, descending.
+                    'sa': By size, ascending.
+                    'sd': By size, descending.
 ");
             exit(0);
         }
@@ -107,6 +126,8 @@ Options:
             if args[0] == "-s" {
                 sort_choice = match args[1].as_str() {
                     "nd" => compare_name_des,
+                    "sa" => compare_size_asc,
+                    "sd" => compare_size_des,
                     _ => compare_name_asc
                 };
             }
@@ -128,7 +149,7 @@ Options:
                 println!("{:>20}   \x1b[94m{}\x1b[0m", "", entry);
             });
             entries.files.iter().for_each(|entry| {
-                println!("{:>20}   {}", entry.size, entry);
+                println!("{:>20}   {}", entry.len, entry);
             });
             entries.others.iter().for_each(|entry| {
                 println!("{:>20}   \x1b[95m{}\x1b[0m", "", entry);
