@@ -6,37 +6,36 @@ use std::{
 };
 
 struct Entry {
-    dir_entry: DirEntry,
+    name: String,
+    size: String,
 }
 
 impl Entry {
-    fn new(dir_entry: DirEntry) -> Entry {
-        return Entry {
-            dir_entry: dir_entry,
-        };
-    }
+    fn new(dir_entry: &DirEntry) -> Entry {
+        let filename = dir_entry.file_name();
+        let name = filename.to_str().unwrap_or("Unknown name");
 
-    fn size(&self) -> u64 {
-        match self.dir_entry.metadata() {
-            Ok(meta) => return meta.len(),
-            Err(_) => 0,
-        }
+        let size_string = dir_entry
+            .metadata()
+            .map_or(String::from(""), |m| m.len().to_string());
+        return Entry {
+            name: String::from(name),
+            size: size_string,
+        };
     }
 }
 
 impl fmt::Display for Entry {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let filename = self.dir_entry.file_name();
-        let output = filename.to_str().unwrap_or("Unknown name");
-        return write!(f, "{}", output);
+        return write!(f, "{}", self.name);
     }
 }
 
 struct DirEntries {
+    max_size_width: usize,
     files: Vec<Entry>,
     directories: Vec<Entry>,
     others: Vec<Entry>,
-    max_size_width: usize,
 }
 
 impl DirEntries {
@@ -49,14 +48,24 @@ impl DirEntries {
         };
     }
 
-    fn push(&mut self, item: DirEntry) {
-        let sz = match item.metadata() {
-            Ok(meta) => meta.len(),
-            Err(_) => 0,
-        };
-        let length = sz.to_string().len();
+    fn push(&mut self, item: &DirEntry) {
+        let new_entry = Entry::new(item);
+        let length = new_entry.size.len();
         if length > self.max_size_width {
             self.max_size_width = length;
+        }
+        let meta_result = item.file_type();
+        match meta_result {
+            Err(_) => self.others.push(new_entry),
+            Ok(t) => {
+                if t.is_file() {
+                    self.files.push(new_entry);
+                } else if t.is_dir() {
+                    self.directories.push(new_entry);
+                } else {
+                    self.others.push(new_entry);
+                }
+            }
         }
     }
 }
@@ -66,23 +75,9 @@ fn walk(
     item: Result<DirEntry, Error>,
 ) -> Result<DirEntries, Error> {
     return acc.and_then(|mut acc| {
-        return item.and_then(|item| {
-            return item.file_type().map(|t| {
-                let sz = item.metadata().map_or(0, |m| m.len());
-                let length = sz.to_string().len();
-                if length > acc.max_size_width {
-                    acc.max_size_width = length;
-                }
-
-                if t.is_dir() {
-                    acc.directories.push(Entry::new(item));
-                } else if t.is_file() {
-                    acc.files.push(Entry::new(item));
-                } else {
-                    acc.others.push(Entry::new(item));
-                }
-                return acc;
-            });
+        return item.map(|item| {
+            acc.push(&item);
+            return acc;
         });
     });
 }
@@ -97,7 +92,7 @@ fn main() {
                 println!("{:>20}   \x1b[94m{}\x1b[0m", "", entry);
             });
             entries.files.iter().for_each(|entry| {
-                println!("{:>20}   {}", entry.size(), entry);
+                println!("{:>20}   {}", entry.size, entry);
             });
             entries.others.iter().for_each(|entry| {
                 println!("{:>20}   \x1b[95m{}\x1b[0m", "", entry);
