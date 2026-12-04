@@ -1,25 +1,26 @@
 use std::{
-    cmp::{Ordering, max},
-    fmt,
-    fs::{self, DirEntry},
-    io::Error,
-    process::exit,
+    cmp::{Ordering, max}, fmt, fs::{self, DirEntry}, io::Error, process::exit, time::SystemTime,
 };
 
 struct Entry {
     name: String,
     len: u64,
+    modified_at: SystemTime,
 }
 
 impl Entry {
     fn new(dir_entry: &DirEntry) -> Entry {
         let filename = dir_entry.file_name();
         let name = filename.to_str().unwrap_or("Unknown name");
-
-        let sz = dir_entry.metadata().map_or(0, |m| m.len());
+        let fallback_sys_time = SystemTime::UNIX_EPOCH;
+        let (sz, modified_at) = dir_entry.metadata().map_or((0, fallback_sys_time), |m| {
+            let mod_time = m.modified().map_or(fallback_sys_time, |sys_time| sys_time);
+            (m.len(), mod_time)
+        });
         return Entry {
             name: String::from(name),
             len: sz,
+            modified_at: modified_at,
         };
     }
 }
@@ -44,6 +45,14 @@ fn compare_size_asc(a: &Entry, b: &Entry) -> Ordering {
 
 fn compare_size_des(a: &Entry, b: &Entry) -> Ordering {
     compare_size_asc(b, a)
+}
+
+fn compare_mod_time_asc(a: &Entry, b: &Entry) -> Ordering {
+    a.modified_at.cmp(&b.modified_at)
+}
+
+fn compare_mod_time_des(a: &Entry, b: &Entry) -> Ordering {
+    compare_mod_time_asc(b, a)
 }
 
 fn count_digits(mut num: u64) -> usize {
@@ -135,6 +144,8 @@ Options:
                       'nd': By name, descending.
                       'sa': By size, ascending.
                       'sd': By size, descending.
+                      'ma': By last modification time, ascending.
+                      'md': By last modification time, descending.
 "
             );
             exit(0);
@@ -151,6 +162,8 @@ Options:
                     "nd" => compare_name_des,
                     "sa" => compare_size_asc,
                     "sd" => compare_size_des,
+                    "ma" => compare_mod_time_asc,
+                    "md" => compare_mod_time_des,
                     _ => compare_name_asc,
                 };
             } else if args[next] == "-f" || args[next] == "--files" {
