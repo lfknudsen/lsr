@@ -1,10 +1,14 @@
 use std::{
-    cmp::Ordering, fmt, fs::{self, DirEntry}, io::Error, process::exit,
+    cmp::{Ordering, max},
+    fmt,
+    fs::{self, DirEntry},
+    io::Error,
+    process::exit,
 };
 
 struct Entry {
     name: String,
-    len:  u64,
+    len: u64,
 }
 
 impl Entry {
@@ -12,9 +16,7 @@ impl Entry {
         let filename = dir_entry.file_name();
         let name = filename.to_str().unwrap_or("Unknown name");
 
-        let sz = dir_entry
-            .metadata()
-            .map_or(0, |m| m.len());
+        let sz = dir_entry.metadata().map_or(0, |m| m.len());
         return Entry {
             name: String::from(name),
             len: sz,
@@ -64,11 +66,11 @@ struct DirEntries {
 impl DirEntries {
     fn new(filter: Filter) -> DirEntries {
         return DirEntries {
-            files:          Vec::new(),
-            directories:    Vec::new(),
-            others:         Vec::new(),
+            files: Vec::new(),
+            directories: Vec::new(),
+            others: Vec::new(),
             max_size_width: 0,
-            filter:         filter,
+            filter: filter,
         };
     }
 
@@ -78,26 +80,17 @@ impl DirEntries {
             Err(_) => (),
             Ok(t) => {
                 if self.filter != Filter::Dirs && t.is_file() {
-                    let new_entry = Entry::new(item);
-                    let digits = count_digits(new_entry.len);
-                    if digits > self.max_size_width {
-                        self.max_size_width = digits;
-                    }
-                    self.files.push(new_entry);
+                    let entry = Entry::new(item);
+                    self.max_size_width = max(self.max_size_width, count_digits(entry.len));
+                    self.files.push(entry);
                 } else if self.filter != Filter::Files && t.is_dir() {
-                    let new_entry = Entry::new(item);
-                    let digits = count_digits(new_entry.len);
-                    if digits > self.max_size_width {
-                        self.max_size_width = digits;
-                    }
-                    self.directories.push(new_entry);
+                    let entry = Entry::new(item);
+                    self.max_size_width = max(self.max_size_width, count_digits(entry.len));
+                    self.directories.push(entry);
                 } else if self.filter == Filter::All {
-                    let new_entry = Entry::new(item);
-                    let digits = count_digits(new_entry.len);
-                    if digits > self.max_size_width {
-                        self.max_size_width = digits;
-                    }
-                    self.others.push(new_entry);
+                    let entry = Entry::new(item);
+                    self.max_size_width = max(self.max_size_width, count_digits(entry.len));
+                    self.others.push(entry);
                 }
             }
         }
@@ -130,7 +123,8 @@ fn main() {
     let mut next = 0;
     if args.len() > 0 {
         if args[next] == "-h" || args[next] == "--help" {
-            println!("Usage: lsr [OPTIONS]
+            println!(
+                "Usage: lsr [OPTIONS]
      
 Options:
 -h, --help          Print this help message and exit.
@@ -141,7 +135,8 @@ Options:
                       'nd': By name, descending.
                       'sa': By size, ascending.
                       'sd': By size, descending.
-");
+"
+            );
             exit(0);
         }
 
@@ -149,19 +144,22 @@ Options:
             if args[next] == "-s" {
                 next += 1;
                 if args.len() == next {
-                    eprintln!("Missing a sorting type after argument #{}", next);
+                    eprintln!("missing a sorting type after argument #{}", next);
                     exit(1);
                 }
                 sort_choice = match args[next].as_str() {
                     "nd" => compare_name_des,
                     "sa" => compare_size_asc,
                     "sd" => compare_size_des,
-                    _ => compare_name_asc
+                    _ => compare_name_asc,
                 };
             } else if args[next] == "-f" || args[next] == "--files" {
                 filter = Filter::Files;
             } else if args[next] == "-d" || args[next] == "--dirs" {
                 filter = Filter::Dirs;
+            } else {
+                eprintln!("unrecognised argument '{}'", args[next]);
+                exit(1);
             }
             next += 1;
         }
