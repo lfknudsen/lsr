@@ -12,9 +12,11 @@ type Comp = fn(&Entry, &Entry) -> Ordering;
 
 const TIME_FMT: &str = "%Y-%m-%d %T";
 
+type EntrySize = u128;
+
 struct Entry {
     name: String,
-    len: u64,
+    len: EntrySize,
     modified_at: SystemTime,
     created_at: SystemTime,
 }
@@ -27,7 +29,7 @@ impl Entry {
         let (len, modified_at, created_at) = match dir_entry.metadata() {
             Err(_) => (0, fallback_sys_time, fallback_sys_time),
             Ok(metadata) => {
-                let len = metadata.len();
+                let len = metadata.len().into();
                 let modified_at = metadata
                     .modified()
                     .map_or(fallback_sys_time, |sys_time| sys_time);
@@ -84,7 +86,7 @@ fn compare_create_time_des(a: &Entry, b: &Entry) -> Ordering {
     compare_create_time_asc(b, a)
 }
 
-fn count_digits(mut num: u64) -> usize {
+fn count_digits(mut num: EntrySize) -> usize {
     let mut output = 1;
     while num >= 10 {
         output += 1;
@@ -99,16 +101,18 @@ struct DirEntries {
     directories: Vec<Entry>,
     others: Vec<Entry>,
     filter: Filter,
+    recursive: bool,
 }
 
 impl DirEntries {
-    fn new(filter: Filter) -> DirEntries {
+    fn new(filter: Filter, recursive: bool) -> DirEntries {
         return DirEntries {
             files: Vec::new(),
             directories: Vec::new(),
             others: Vec::new(),
             max_size_width: 0,
             filter: filter,
+            recursive: recursive,
         };
     }
 
@@ -122,7 +126,14 @@ impl DirEntries {
                     self.max_size_width = max(self.max_size_width, count_digits(entry.len));
                     self.files.push(entry);
                 } else if self.filter != Filter::Files && t.is_dir() {
-                    let entry = Entry::new(item);
+                    let mut entry = Entry::new(item);
+                    if self.recursive {
+                        entry.len +=
+                            fs::read_dir(&item.path())
+                            .and_then(|dir| dir.fold(Ok(0), rec_walk))
+                            .map_or(0, |sz| sz);
+                    }
+
                     self.max_size_width = max(self.max_size_width, count_digits(entry.len));
                     self.directories.push(entry);
                 } else if self.filter == Filter::All {
@@ -147,6 +158,22 @@ fn walk(
     });
 }
 
+fn rec_walk(acc: Result<EntrySize, Error>, item: Result<DirEntry, Error>) -> Result<EntrySize, Error> {
+    return acc.and_then(|mut total_size: EntrySize| {
+        return item.map(|item| {
+            let is_dir: bool = item.file_type().map_or(false, |t| t.is_dir());
+            if is_dir {
+                total_size += fs::read_dir(item.path())
+                    .and_then(|v| v.fold(Ok(0), rec_walk))
+                    .map_or(0, |sz| sz);
+            } else {
+                total_size += item.metadata().map_or(0, |metadata| metadata.len().into());
+            }
+            return total_size;
+        });
+    });
+}
+
 #[derive(PartialEq)]
 enum Filter {
     All = 0,
@@ -158,6 +185,7 @@ fn main() {
     let args = std::env::args().skip(1).collect::<Vec<String>>();
     let mut sort_choice: Comp = compare_name_asc;
     let mut filter: Filter = Filter::All;
+    let mut recursive: bool = false;
     let mut next = 0;
     if args.len() > 0 {
         if args[next] == "-h" || args[next] == "--help" {
@@ -168,6 +196,8 @@ Options:
 -h, --help          Print this help message and exit.
 -f, --files         Show only files.
 -d, --dirs          Show only directories.
+-r                  Get the size of subdirectories as well.
+-n                  Do not get the size of subdirectories.
 -s <order>          Set the sort order. Acceptable options are:
                       'na': By name, ascending.
                       'nd': By name, descending.
@@ -203,6 +233,10 @@ Options:
                 filter = Filter::Files;
             } else if args[next] == "-d" || args[next] == "--dirs" {
                 filter = Filter::Dirs;
+            } else if args[next] == "-r" {
+                recursive = true;
+            } else if args[next] == "-n" {
+                recursive = false;
             } else {
                 eprintln!("unrecognised argument '{}'", args[next]);
                 exit(1);
@@ -212,7 +246,7 @@ Options:
     }
 
     let res = fs::read_dir(".")
-        .and_then(|v| v.fold(Ok(DirEntries::new(filter)), walk))
+        .and_then(|v| v.fold(Ok(DirEntries::new(filter, recursive)), walk))
         .map(|mut entries| {
             entries.directories.sort_by(sort_choice);
             entries.files.sort_by(sort_choice);
@@ -220,7 +254,8 @@ Options:
             entries
         })
         .map(|entries| {
-            const HEADER_SIZE: &str = "                SIZE";
+            let padding = " ".repeat(entries.max_size_width - "SIZE".len());
+            let header_size: &str = &(padding + "SIZE");
             const HEADER_MOD: &str = "           MODIFIED";
             const HEADER_NAME: &str = "NAME";
             const LINE: &str = "─";
@@ -228,12 +263,12 @@ Options:
             const HEADER_DELIM: &str = "   ";
             let header: String = format!(
                 "\x1b[1m{}{}{}{}{}\x1b[0m",
-                HEADER_SIZE, HEADER_DELIM, HEADER_MOD, HEADER_DELIM, HEADER_NAME
+                header_size, HEADER_DELIM, HEADER_MOD, HEADER_DELIM, HEADER_NAME
             );
             println!(
                 "{}\n{}{}{}{}{}",
                 header,
-                LINE.repeat(HEADER_SIZE.len()),
+                LINE.repeat(header_size.len()),
                 BORDER_DELIM,
                 LINE.repeat(HEADER_MOD.len()),
                 BORDER_DELIM,
@@ -241,12 +276,20 @@ Options:
             );
             const COLUMN: &str = " │ ";
 
-            // 20 = max # of digits in 64-bit integer
+            // 39 = max # of digits in 128-bit integer
             entries.directories.iter().for_each(|entry: &Entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
+                let size = match entries.recursive {
+                    false => " ".repeat(entries.max_size_width),                        
+                    true => {
+                        let string_version = entry.len.to_string();
+                        let padding = " ".repeat(entries.max_size_width - string_version.len());
+                        padding + &string_version
+                    }
+                };
                 println!(
-                    "{:>20}{}{}{}\x1b[94m{}\x1b[0m",
-                    "",
+                    "{}{}{}{:<}\x1b[94m{}\x1b[0m",
+                    size,
                     COLUMN,
                     mod_time.format(TIME_FMT),
                     COLUMN,
@@ -255,9 +298,15 @@ Options:
             });
             entries.files.iter().for_each(|entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
+                let size = {
+                    let string_version = entry.len.to_string();
+                    let padding = " ".repeat(entries.max_size_width - string_version.len());
+                    padding + &string_version
+                };
+
                 println!(
-                    "{:>20}{}{}{}{}",
-                    entry.len,
+                    "{}{}{}{}{:<}",
+                    size,
                     COLUMN,
                     mod_time.format(TIME_FMT),
                     COLUMN,
@@ -266,9 +315,17 @@ Options:
             });
             entries.others.iter().for_each(|entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
+                let size_string = match entry.len {
+                    0 => " ".repeat(entries.max_size_width),
+                    _ => {
+                        let string_version = entry.len.to_string();
+                        let padding = " ".repeat(entries.max_size_width - string_version.len());
+                        padding + &string_version
+                    }
+                };
                 println!(
-                    "{:>20}{}{}{}\x1b[95m{}\x1b[0m",
-                    "",
+                    "{}{}{}{:<}\x1b[95m{}\x1b[0m",
+                    size_string,
                     COLUMN,
                     mod_time.format(TIME_FMT),
                     COLUMN,
