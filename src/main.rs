@@ -1,11 +1,17 @@
 use std::{
-    cmp::{Ordering, max}, fmt, fs::{self, DirEntry}, io::Error, process::exit, time::SystemTime,
+    cmp::{Ordering, max},
+    fmt,
+    fs::{self, DirEntry},
+    io::Error,
+    process::exit,
+    time::SystemTime,
 };
 
 struct Entry {
     name: String,
     len: u64,
     modified_at: SystemTime,
+    created_at: SystemTime,
 }
 
 impl Entry {
@@ -13,14 +19,24 @@ impl Entry {
         let filename = dir_entry.file_name();
         let name = filename.to_str().unwrap_or("Unknown name");
         let fallback_sys_time = SystemTime::UNIX_EPOCH;
-        let (sz, modified_at) = dir_entry.metadata().map_or((0, fallback_sys_time), |m| {
-            let mod_time = m.modified().map_or(fallback_sys_time, |sys_time| sys_time);
-            (m.len(), mod_time)
-        });
+        let (len, modified_at, created_at) = match dir_entry.metadata() {
+            Err(_) => (0, fallback_sys_time, fallback_sys_time),
+            Ok(metadata) => {
+                let len = metadata.len();
+                let modified_at = metadata
+                    .modified()
+                    .map_or(fallback_sys_time, |sys_time| sys_time);
+                let created_at = metadata
+                    .created()
+                    .map_or(fallback_sys_time, |sys_time| sys_time);
+                (len, modified_at, created_at)
+            }
+        };
         return Entry {
             name: String::from(name),
-            len: sz,
+            len: len,
             modified_at: modified_at,
+            created_at: created_at,
         };
     }
 }
@@ -53,6 +69,14 @@ fn compare_mod_time_asc(a: &Entry, b: &Entry) -> Ordering {
 
 fn compare_mod_time_des(a: &Entry, b: &Entry) -> Ordering {
     compare_mod_time_asc(b, a)
+}
+
+fn compare_create_time_asc(a: &Entry, b: &Entry) -> Ordering {
+    a.created_at.cmp(&b.created_at)
+}
+
+fn compare_create_time_des(a: &Entry, b: &Entry) -> Ordering {
+    compare_create_time_asc(b, a)
 }
 
 fn count_digits(mut num: u64) -> usize {
@@ -146,6 +170,8 @@ Options:
                       'sd': By size, descending.
                       'ma': By last modification time, ascending.
                       'md': By last modification time, descending.
+                      'ca': By creation time, ascending.
+                      'cd': By creation time, descending.
 "
             );
             exit(0);
@@ -164,6 +190,8 @@ Options:
                     "sd" => compare_size_des,
                     "ma" => compare_mod_time_asc,
                     "md" => compare_mod_time_des,
+                    "ca" => compare_create_time_asc,
+                    "cd" => compare_create_time_des,
                     _ => compare_name_asc,
                 };
             } else if args[next] == "-f" || args[next] == "--files" {
