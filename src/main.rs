@@ -1,3 +1,4 @@
+use chrono::{DateTime, Local};
 use std::{
     cmp::{Ordering, max},
     fmt,
@@ -6,6 +7,10 @@ use std::{
     process::exit,
     time::SystemTime,
 };
+
+type Comp = fn(&Entry, &Entry) -> Ordering;
+
+const TIME_FMT: &str = "%Y-%m-%d %T";
 
 struct Entry {
     name: String,
@@ -151,7 +156,7 @@ enum Filter {
 
 fn main() {
     let args = std::env::args().skip(1).collect::<Vec<String>>();
-    let mut sort_choice: fn(&Entry, &Entry) -> std::cmp::Ordering = compare_name_asc;
+    let mut sort_choice: Comp = compare_name_asc;
     let mut filter: Filter = Filter::All;
     let mut next = 0;
     if args.len() > 0 {
@@ -217,13 +222,16 @@ Options:
         .map(|entries| {
             // 20 = max # of digits in 64-bit integer
             entries.directories.iter().for_each(|entry: &Entry| {
-                println!("{:>20}   \x1b[94m{}\x1b[0m", "", entry);
+                let mod_time: DateTime<Local> = entry.modified_at.into();
+                println!("{:>20}   {}   \x1b[94m{}\x1b[0m", "", mod_time.format(TIME_FMT), entry);
             });
             entries.files.iter().for_each(|entry| {
-                println!("{:>20}   {}", entry.len, entry);
+                let mod_time: DateTime<Local> = entry.modified_at.into();
+                println!("{:>20}   {}   {}", entry.len, mod_time.format(TIME_FMT), entry);
             });
             entries.others.iter().for_each(|entry| {
-                println!("{:>20}   \x1b[95m{}\x1b[0m", "", entry);
+                let mod_time: DateTime<Local> = entry.modified_at.into();
+                println!("{:>20}   {}   \x1b[95m{}\x1b[0m", "", mod_time.format(TIME_FMT), entry);
             });
         });
     match res {
