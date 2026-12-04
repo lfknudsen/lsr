@@ -77,7 +77,7 @@ impl DirEntries {
         match meta_result {
             Err(_) => (),
             Ok(t) => {
-                if t.is_file() {
+                if self.filter != Filter::Dirs && t.is_file() {
                     let new_entry = Entry::new(item);
                     let digits = count_digits(new_entry.len);
                     if digits > self.max_size_width {
@@ -91,7 +91,7 @@ impl DirEntries {
                         self.max_size_width = digits;
                     }
                     self.directories.push(new_entry);
-                } else if self.filter != Filter::Files {
+                } else if self.filter == Filter::All {
                     let new_entry = Entry::new(item);
                     let digits = count_digits(new_entry.len);
                     if digits > self.max_size_width {
@@ -120,6 +120,7 @@ fn walk(
 enum Filter {
     All = 0,
     Files = 1,
+    Dirs = 2,
 }
 
 fn main() {
@@ -132,13 +133,14 @@ fn main() {
             println!("Usage: lsr [OPTIONS]
      
 Options:
--h, --help        Print this help message and exit.
--f, --files       Show only files.
--s <order>        Set the sort order. Acceptable options are:
-                    'na': By name, ascending.
-                    'nd': By name, descending.
-                    'sa': By size, ascending.
-                    'sd': By size, descending.
+-h, --help          Print this help message and exit.
+-f, --files         Show only files.
+-d, --dirs          Show only directories.
+-s <order>          Set the sort order. Acceptable options are:
+                      'na': By name, ascending.
+                      'nd': By name, descending.
+                      'sa': By size, ascending.
+                      'sd': By size, descending.
 ");
             exit(0);
         }
@@ -158,14 +160,11 @@ Options:
                 };
             } else if args[next] == "-f" || args[next] == "--files" {
                 filter = Filter::Files;
+            } else if args[next] == "-d" || args[next] == "--dirs" {
+                filter = Filter::Dirs;
             }
             next += 1;
         }
-    }
-
-    match filter {
-        Filter::All => println!("Filter is ALL"),
-        Filter::Files => println!("Filter is FILES")
     }
 
     let res = fs::read_dir(".")
