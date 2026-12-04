@@ -15,14 +15,20 @@ impl Entry {
             dir_entry: dir_entry,
         };
     }
+
+    fn size(&self) -> u64 {
+        match self.dir_entry.metadata() {
+            Ok(meta) => return meta.len(),
+            Err(_) => 0,
+        }
+    }
 }
 
 impl fmt::Display for Entry {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let path = self.dir_entry.path();
-        let s: String = String::from(path.to_str().unwrap_or("./Unknown"));
-        let without_prefix = s.get(2..).unwrap_or("Unknown");
-        return write!(f, "{}", without_prefix);
+        let filename = self.dir_entry.file_name();
+        let output = filename.to_str().unwrap_or("Unknown name");
+        return write!(f, "{}", output);
     }
 }
 
@@ -30,6 +36,7 @@ struct DirEntries {
     files: Vec<Entry>,
     directories: Vec<Entry>,
     others: Vec<Entry>,
+    max_size_width: usize,
 }
 
 impl DirEntries {
@@ -38,7 +45,19 @@ impl DirEntries {
             files: Vec::new(),
             directories: Vec::new(),
             others: Vec::new(),
+            max_size_width: 0,
         };
+    }
+
+    fn push(&mut self, item: DirEntry) {
+        let sz = match item.metadata() {
+            Ok(meta) => meta.len(),
+            Err(_) => 0,
+        };
+        let length = sz.to_string().len();
+        if length > self.max_size_width {
+            self.max_size_width = length;
+        }
     }
 }
 
@@ -49,6 +68,12 @@ fn walk(
     return acc.and_then(|mut acc| {
         return item.and_then(|item| {
             return item.file_type().map(|t| {
+                let sz = item.metadata().map_or(0, |m| m.len());
+                let length = sz.to_string().len();
+                if length > acc.max_size_width {
+                    acc.max_size_width = length;
+                }
+
                 if t.is_dir() {
                     acc.directories.push(Entry::new(item));
                 } else if t.is_file() {
@@ -66,14 +91,16 @@ fn main() {
     let res = fs::read_dir(".")
         .and_then(|v| v.fold(Ok(DirEntries::new()), walk))
         .map(|entries| {
+            // 20 = max # of digits in 64-bit integer
+
             entries.directories.iter().for_each(|entry: &Entry| {
-                println!("\x1b[94m{}\x1b[0m", entry);
+                println!("{:>20}   \x1b[94m{}\x1b[0m", "", entry);
             });
             entries.files.iter().for_each(|entry| {
-                println!("{}", entry);
+                println!("{:>20}   {}", entry.size(), entry);
             });
             entries.others.iter().for_each(|entry| {
-                println!("\x1b[95m{}\x1b[0m", entry);
+                println!("{:>20}   \x1b[95m{}\x1b[0m", "", entry);
             });
         });
     match res {
