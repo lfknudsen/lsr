@@ -16,6 +16,7 @@ type EntrySize = u128;
 
 struct Entry {
     name: String,
+    normalised_name: String,
     len: EntrySize,
     modified_at: SystemTime,
     created_at: SystemTime,
@@ -41,6 +42,7 @@ impl Entry {
         };
         return Entry {
             name: String::from(name),
+            normalised_name: name.to_lowercase(),
             len: len,
             modified_at: modified_at,
             created_at: created_at,
@@ -55,7 +57,7 @@ impl fmt::Display for Entry {
 }
 
 fn compare_name_asc(a: &Entry, b: &Entry) -> Ordering {
-    a.name.cmp(&b.name)
+    a.normalised_name.cmp(&b.normalised_name)
 }
 
 fn compare_name_des(a: &Entry, b: &Entry) -> Ordering {
