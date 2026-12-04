@@ -1,0 +1,50 @@
+# LSR
+
+List the contents of the current directory. Can optionally compute the size of subdirectories.\
+Can sort by name, size, modification time, and creation time in ascending and descending order.
+
+![img](example_small.png)
+
+## Setup
+
+If you are on Windows and have my [install](https://github.com/lfknudsen/install)
+programme, you can use the included Makefile to compile and install the app:
+
+```
+make
+```
+
+Otherwise, you will have to do so manually:
+First execute the following command:
+```
+cargo build -r
+```
+
+Then move the output binary file in `target/release` to a location on your PATH.
+
+## Usage
+
+```
+Usage: lsr [OPTIONS]
+
+Options:
+-h, --help          Print this help message and exit.
+-f, --files         Show only files.
+-d, --dirs          Show only directories.
+-r                  Get the size of subdirectories as well.
+-n                  Do not get the size of subdirectories.
+-s <order>          Set the sort order. Acceptable options are:
+                      'na': By name, ascending.
+                      'nd': By name, descending.
+                      'sa': By size, ascending.
+                      'sd': By size, descending.
+                      'ma': By last modification time, ascending.
+                      'md': By last modification time, descending.
+                      'ca': By creation time, ascending.
+                      'cd': By creation time, descending.
+```
+
+
+## See also
+[lsc](https://github.com/lfknudsen/lsc): An almost identical C++ version of this programme.\
+[lsf](https://github.com/lfknudsen/lsf): An almost identical F# version of this programme.
