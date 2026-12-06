@@ -3,7 +3,7 @@ use std::{
     cmp::{Ordering, max},
     fmt,
     fs::{self, DirEntry},
-    io::Error,
+    io::{Error, IsTerminal},
     process::exit,
     time::SystemTime,
 };
@@ -131,8 +131,7 @@ impl DirEntries {
                 } else if self.filter != Filter::Files && t.is_dir() {
                     let mut entry = Entry::new(item);
                     if self.recursive {
-                        entry.len +=
-                            fs::read_dir(&item.path())
+                        entry.len += fs::read_dir(&item.path())
                             .and_then(|dir| dir.fold(Ok(0), rec_walk))
                             .map_or(0, |sz| sz);
                     }
@@ -161,7 +160,10 @@ fn walk(
     });
 }
 
-fn rec_walk(acc: Result<EntrySize, Error>, item: Result<DirEntry, Error>) -> Result<EntrySize, Error> {
+fn rec_walk(
+    acc: Result<EntrySize, Error>,
+    item: Result<DirEntry, Error>,
+) -> Result<EntrySize, Error> {
     return acc.and_then(|mut total_size: EntrySize| {
         return item.map(|item| {
             let is_dir: bool = item.file_type().map_or(false, |t| t.is_dir());
@@ -248,6 +250,19 @@ Options:
         }
     }
 
+    let pretty_print = std::io::stdout().is_terminal();
+    if recursive && !pretty_print {
+        print!("Computing...")
+    }
+    let mut dir_colour = "\x1b[94m";
+    let mut other_colour = "\x1b[95m";
+    let mut reset = "\x1b[0m";
+    if !pretty_print {
+        dir_colour = "";
+        other_colour = "";
+        reset = "";
+    }
+
     let res = fs::read_dir(".")
         .and_then(|v| v.fold(Ok(DirEntries::new(filter, recursive)), walk))
         .map(|mut entries| {
@@ -257,34 +272,41 @@ Options:
             entries
         })
         .map(|entries| {
-            let padding = " ".repeat(entries.max_size_width - "SIZE".len());
-            let header_size: &str = &(padding + "SIZE");
-            const HEADER_MOD: &str = "MODIFIED";
-            let mod_time_padding = " ".repeat(TIME_FMT_LENGTH - HEADER_MOD.len());
-            const HEADER_NAME: &str = "NAME";
-            const LINE: &str = "─";
-            const BORDER_DELIM: &str = "─┬─";
-            const HEADER_DELIM: &str = "   ";
-            let header: String = format!(
-                "\x1b[1m{}{}{}{}{}{}\x1b[0m",
-                header_size, HEADER_DELIM, mod_time_padding, HEADER_MOD, HEADER_DELIM, HEADER_NAME
-            );
-            println!(
-                "{}\n{}{}{}{}{}",
-                header,
-                LINE.repeat(header_size.len()),
-                BORDER_DELIM,
-                LINE.repeat(TIME_FMT_LENGTH),
-                BORDER_DELIM,
-                LINE.repeat(HEADER_NAME.len() * 4)
-            );
+            if pretty_print {
+                let padding = " ".repeat(entries.max_size_width - "SIZE".len());
+                let header_size: &str = &(padding + "SIZE");
+                const HEADER_MOD: &str = "MODIFIED";
+                let mod_time_padding = " ".repeat(TIME_FMT_LENGTH - HEADER_MOD.len());
+                const HEADER_NAME: &str = "NAME";
+                const LINE: &str = "─";
+                const BORDER_DELIM: &str = "─┬─";
+                const HEADER_DELIM: &str = "   ";
+                let header: String = format!(
+                    "\x1b[1m{}{}{}{}{}{}\x1b[0m",
+                    header_size,
+                    HEADER_DELIM,
+                    mod_time_padding,
+                    HEADER_MOD,
+                    HEADER_DELIM,
+                    HEADER_NAME
+                );
+                println!(
+                    "\r{}\n{}{}{}{}{}",
+                    header,
+                    LINE.repeat(header_size.len()),
+                    BORDER_DELIM,
+                    LINE.repeat(TIME_FMT_LENGTH),
+                    BORDER_DELIM,
+                    LINE.repeat(HEADER_NAME.len() * 4)
+                );
+            }
             const COLUMN: &str = " │ ";
 
             // 39 = max # of digits in 128-bit integer
             entries.directories.iter().for_each(|entry: &Entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
                 let size = match entries.recursive {
-                    false => " ".repeat(entries.max_size_width),                        
+                    false => " ".repeat(entries.max_size_width),
                     true => {
                         let string_version = entry.len.to_string();
                         let padding = " ".repeat(entries.max_size_width - string_version.len());
@@ -292,12 +314,14 @@ Options:
                     }
                 };
                 println!(
-                    "{}{}{}{:<}\x1b[94m{}\x1b[0m",
+                    "{}{}{}{:<}{}{}{}",
                     size,
                     COLUMN,
                     mod_time.format(TIME_FMT),
                     COLUMN,
+                    dir_colour,
                     entry,
+                    reset,
                 );
             });
             entries.files.iter().for_each(|entry| {
@@ -328,12 +352,14 @@ Options:
                     }
                 };
                 println!(
-                    "{}{}{}{:<}\x1b[95m{}\x1b[0m",
+                    "{}{}{}{:<}{}{}{}",
                     size_string,
                     COLUMN,
                     mod_time.format(TIME_FMT),
                     COLUMN,
+                    other_colour,
                     entry,
+                    reset,
                 );
             });
         });
