@@ -10,7 +10,8 @@ use std::{
 
 type Comp = fn(&Entry, &Entry) -> Ordering;
 
-const TIME_FMT: &str = "%Y-%m-%d %T";
+const TIME_FMT: &str = "%Y-%m-%d %H:%M";
+const TIME_FMT_LENGTH: usize = 16;
 
 type EntrySize = u128;
 
@@ -258,21 +259,22 @@ Options:
         .map(|entries| {
             let padding = " ".repeat(entries.max_size_width - "SIZE".len());
             let header_size: &str = &(padding + "SIZE");
-            const HEADER_MOD: &str = "           MODIFIED";
+            const HEADER_MOD: &str = "MODIFIED";
+            let mod_time_padding = " ".repeat(TIME_FMT_LENGTH - HEADER_MOD.len());
             const HEADER_NAME: &str = "NAME";
             const LINE: &str = "─";
             const BORDER_DELIM: &str = "─┬─";
             const HEADER_DELIM: &str = "   ";
             let header: String = format!(
-                "\x1b[1m{}{}{}{}{}\x1b[0m",
-                header_size, HEADER_DELIM, HEADER_MOD, HEADER_DELIM, HEADER_NAME
+                "\x1b[1m{}{}{}{}{}{}\x1b[0m",
+                header_size, HEADER_DELIM, mod_time_padding, HEADER_MOD, HEADER_DELIM, HEADER_NAME
             );
             println!(
                 "{}\n{}{}{}{}{}",
                 header,
                 LINE.repeat(header_size.len()),
                 BORDER_DELIM,
-                LINE.repeat(HEADER_MOD.len()),
+                LINE.repeat(TIME_FMT_LENGTH),
                 BORDER_DELIM,
                 LINE.repeat(HEADER_NAME.len() * 4)
             );
