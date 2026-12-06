@@ -3,7 +3,8 @@ use std::{
     cmp::{Ordering, max},
     fmt,
     fs::{self, DirEntry},
-    io::{Error, IsTerminal},
+    io::{self, Error, IsTerminal, Write},
+    print,
     process::exit,
     time::SystemTime,
 };
@@ -251,8 +252,9 @@ Options:
     }
 
     let pretty_print = std::io::stdout().is_terminal();
-    if recursive && !pretty_print {
-        print!("Computing...")
+    if recursive && pretty_print {
+        print!("Computing...");
+        _ = io::stdout().flush();
     }
     let mut dir_colour = "\x1b[94m";
     let mut other_colour = "\x1b[95m";
