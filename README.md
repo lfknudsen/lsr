@@ -34,7 +34,7 @@ Options:
 -r                  Get the size of subdirectories as well.
 -n                  Do not get the size of subdirectories.
 -s <order>          Set the sort order. Acceptable options are:
-                      'na': By name, ascending.
+                      'na': By name, ascending (default).
                       'nd': By name, descending.
                       'sa': By size, ascending.
                       'sd': By size, descending.
