@@ -125,23 +125,18 @@ impl DirEntries {
         match meta_result {
             Err(_) => (),
             Ok(t) => {
+                let mut entry = Entry::new(item);
+                if self.filter != Filter::Files && t.is_dir() && self.recursive {
+                    entry.len += fs::read_dir(&item.path())
+                        .and_then(|dir| dir.fold(Ok(0), rec_walk))
+                        .map_or(0, |sz| sz);
+                }
+                self.max_size_width = max(self.max_size_width, count_digits(entry.len));
                 if self.filter != Filter::Dirs && t.is_file() {
-                    let entry = Entry::new(item);
-                    self.max_size_width = max(self.max_size_width, count_digits(entry.len));
                     self.files.push(entry);
                 } else if self.filter != Filter::Files && t.is_dir() {
-                    let mut entry = Entry::new(item);
-                    if self.recursive {
-                        entry.len += fs::read_dir(&item.path())
-                            .and_then(|dir| dir.fold(Ok(0), rec_walk))
-                            .map_or(0, |sz| sz);
-                    }
-
-                    self.max_size_width = max(self.max_size_width, count_digits(entry.len));
                     self.directories.push(entry);
                 } else if self.filter == Filter::All {
-                    let entry = Entry::new(item);
-                    self.max_size_width = max(self.max_size_width, count_digits(entry.len));
                     self.others.push(entry);
                 }
             }
