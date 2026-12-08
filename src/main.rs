@@ -59,7 +59,12 @@ impl fmt::Display for Entry {
 }
 
 fn compare_name_asc(a: &Entry, b: &Entry) -> Ordering {
-    a.normalised_name.cmp(&b.normalised_name)
+    let order = a.normalised_name.cmp(&b.normalised_name);
+    if order == Ordering::Equal {
+        a.name.cmp(&b.name)
+    } else {
+        order
+    }
 }
 
 fn compare_name_des(a: &Entry, b: &Entry) -> Ordering {
