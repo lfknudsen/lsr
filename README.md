@@ -6,7 +6,7 @@ Can sort by name, size, modification time, and creation time in ascending and de
 Size can be shown as raw bytes, SI units (kB, mB, etc.), or IEC units (KiB, MiB, etc.).\
 The programme defaults to SI units on all platforms other than Windows.
 
-![img](example_small.png)
+![img](example.png)
 
 ## Setup
 
