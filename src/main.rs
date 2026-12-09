@@ -1,4 +1,5 @@
 use chrono::{DateTime, Local};
+use humanize_bytes::{self, humanize_bytes_decimal};
 use std::{
     cmp::{Ordering, max},
     fmt,
@@ -16,10 +17,19 @@ const TIME_FMT_LENGTH: usize = 16;
 
 type EntrySize = u128;
 
+fn format_bytes(sz: EntrySize) -> String {
+    let s = humanize_bytes_decimal!(sz);
+    if s.ends_with(" B") {
+        return s.replacen(" B", "  B", 1);
+    }
+    return s.to_string();
+}
+
 struct Entry {
     name: String,
     normalised_name: String,
     len: EntrySize,
+    size_string: String,
     modified_at: SystemTime,
     created_at: SystemTime,
 }
@@ -46,6 +56,7 @@ impl Entry {
             name: String::from(name),
             normalised_name: name.to_lowercase(),
             len: len,
+            size_string: format_bytes(len),
             modified_at: modified_at,
             created_at: created_at,
         };
@@ -135,8 +146,9 @@ impl DirEntries {
                     entry.len += fs::read_dir(&item.path())
                         .and_then(|dir| dir.fold(Ok(0), rec_walk))
                         .map_or(0, |sz| sz);
+                    entry.size_string = format_bytes(entry.len)
                 }
-                self.max_size_width = max(self.max_size_width, count_digits(entry.len));
+                self.max_size_width = max(self.max_size_width, entry.size_string.len());
                 if self.filter != Filter::Dirs && t.is_file() {
                     self.files.push(entry);
                 } else if self.filter != Filter::Files && t.is_dir() {
@@ -275,7 +287,14 @@ Options:
         })
         .map(|entries| {
             if pretty_print {
-                let padding = " ".repeat(entries.max_size_width - "SIZE".len());
+                let (smaller, larger) = {
+                    if entries.max_size_width <= "SIZE".len() {
+                        (entries.max_size_width, "SIZE".len())
+                    } else {
+                        ("SIZE".len(), entries.max_size_width)
+                    }
+                };
+                let padding = " ".repeat(larger - smaller);
                 let header_size: &str = &(padding + "SIZE");
                 const HEADER_MOD: &str = "MODIFIED";
                 let mod_time_padding = " ".repeat(TIME_FMT_LENGTH - HEADER_MOD.len());
@@ -308,11 +327,22 @@ Options:
             entries.directories.iter().for_each(|entry: &Entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
                 let size = match entries.recursive {
-                    false => " ".repeat(entries.max_size_width),
+                    false => {
+                        let output = " ".repeat(entries.max_size_width);
+                        output
+                    }
                     true => {
-                        let string_version = entry.len.to_string();
-                        let padding = " ".repeat(entries.max_size_width - string_version.len());
-                        padding + &string_version
+                        let string_version = &entry.size_string;
+                        let (smaller, larger) = {
+                            if entries.max_size_width <= string_version.len() {
+                                (entries.max_size_width, string_version.len())
+                            } else {
+                                (string_version.len(), entries.max_size_width)
+                            }
+                        };
+                        let padding = " ".repeat(larger - smaller);
+                        let output = format!("{padding}{string_version}");
+                        output
                     }
                 };
                 println!(
@@ -328,10 +358,18 @@ Options:
             });
             entries.files.iter().for_each(|entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
-                let size = {
-                    let string_version = entry.len.to_string();
-                    let padding = " ".repeat(entries.max_size_width - string_version.len());
-                    padding + &string_version
+                let size: String = {
+                    let string_version = &entry.size_string;
+                    let (smaller, larger) = {
+                        if entries.max_size_width <= string_version.len() {
+                            (entries.max_size_width, string_version.len())
+                        } else {
+                            (string_version.len(), entries.max_size_width)
+                        }
+                    };
+                    let padding = " ".repeat(larger - smaller);
+                    let output = format!("{padding}{string_version}");
+                    output
                 };
 
                 println!(
@@ -348,9 +386,17 @@ Options:
                 let size_string = match entry.len {
                     0 => " ".repeat(entries.max_size_width),
                     _ => {
-                        let string_version = entry.len.to_string();
-                        let padding = " ".repeat(entries.max_size_width - string_version.len());
-                        padding + &string_version
+                        let string_version = &entry.size_string;
+                        let (smaller, larger) = {
+                            if entries.max_size_width <= string_version.len() {
+                                (entries.max_size_width, string_version.len())
+                            } else {
+                                (string_version.len(), entries.max_size_width)
+                            }
+                        };
+                        let padding = " ".repeat(larger - smaller);
+                        let output = format!("{padding}{string_version}");
+                        output
                     }
                 };
                 println!(
