@@ -54,6 +54,7 @@ Options:
 
 
 ## See also
-[gaze](https://github.com/lfknudsen/gaze): A directory listing of just video files, displaying bit-rate, fps, size, and resolution.
+[gaze](https://github.com/lfknudsen/gaze): A directory listing of just video files,
+displaying bit-rate, fps, size, and resolution.\
 [lsc](https://github.com/lfknudsen/lsc): A similar programme written in C++.\
 [lsf](https://github.com/lfknudsen/lsf): A similar programme written in F#.
