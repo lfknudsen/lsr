@@ -33,6 +33,11 @@ Options:
 -d, --dirs          Show only directories.
 -r                  Get the size of subdirectories as well.
 -n                  Do not get the size of subdirectories.
+-b, --bytes         Display the size in bytes instead of being human-readable.
+-i, --iec, --1024   Display sizes in IEC units (1024 bytes per kilobyte).
+                    Defaults to true if run on Windows.
+--1000              Display sizes in SI units (1000 bytes per kilobyte).
+                    Defaults to true if run on non-Windows.
 -s <order>          Set the sort order. Acceptable options are:
                       'na': By name, ascending (default).
                       'nd': By name, descending.
