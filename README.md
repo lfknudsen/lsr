@@ -1,7 +1,10 @@
 # LSR
 
 List the contents of the current directory. Can optionally compute the size of subdirectories.\
-Can sort by name, size, modification time, and creation time in ascending and descending order.
+Can sort by name, size, modification time, and creation time in ascending and descending order.\
+
+Size can be shown as raw bytes, SI unit (kB, mB, etc.), or IEC units (KiB, MiB, etc.)\
+The programme defaults to SI units on all platforms other than Windows.
 
 ![img](example_small.png)
 
