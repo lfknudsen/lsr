@@ -1,5 +1,5 @@
 use chrono::{DateTime, Local};
-use humanize_bytes::{self, humanize_bytes_decimal};
+use humanize_bytes::{self, humanize_bytes_binary, humanize_bytes_decimal};
 use std::{
     cmp::{Ordering, max},
     fmt,
@@ -17,12 +17,23 @@ const TIME_FMT_LENGTH: usize = 16;
 
 type EntrySize = u128;
 
-fn format_bytes(sz: EntrySize) -> String {
-    let s = humanize_bytes_decimal!(sz);
-    if s.ends_with(" B") {
-        return s.replacen(" B", "  B", 1);
+fn format_bytes(sz: EntrySize, show_raw_bytes: bool, iec_units: bool) -> String {
+    if show_raw_bytes {
+        return format!("{sz}");
     }
-    return s.to_string();
+    if iec_units {
+        let s = humanize_bytes_binary!(sz);
+        if s.ends_with(" B") {
+            return s.replacen(" B", "   B", 1);
+        }
+        return s.to_string();
+    } else {
+        let s = humanize_bytes_decimal!(sz);
+        if s.ends_with(" B") {
+            return s.replacen(" B", "   B", 1);
+        }
+        return s.to_string();
+    };
 }
 
 struct Entry {
@@ -35,10 +46,11 @@ struct Entry {
 }
 
 impl Entry {
-    fn new(dir_entry: &DirEntry) -> Entry {
+    fn new(dir_entry: &DirEntry, show_raw_bytes: bool, iec_units: bool) -> Entry {
         let filename = dir_entry.file_name();
         let name = filename.to_str().unwrap_or("Unknown name");
         let fallback_sys_time = SystemTime::UNIX_EPOCH;
+
         let (len, modified_at, created_at) = match dir_entry.metadata() {
             Err(_) => (0, fallback_sys_time, fallback_sys_time),
             Ok(metadata) => {
@@ -52,11 +64,12 @@ impl Entry {
                 (len, modified_at, created_at)
             }
         };
+
         return Entry {
             name: String::from(name),
             normalised_name: name.to_lowercase(),
             len: len,
-            size_string: format_bytes(len),
+            size_string: format_bytes(len, show_raw_bytes, iec_units),
             modified_at: modified_at,
             created_at: created_at,
         };
@@ -106,26 +119,19 @@ fn compare_create_time_des(a: &Entry, b: &Entry) -> Ordering {
     compare_create_time_asc(b, a)
 }
 
-fn count_digits(mut num: EntrySize) -> usize {
-    let mut output = 1;
-    while num >= 10 {
-        output += 1;
-        num /= 10;
-    }
-    output
-}
-
 struct DirEntries {
     max_size_width: usize,
+    filter: Filter,
+    recursive: bool,
+    show_raw_byte_size: bool,
+    iec_units: bool,
     files: Vec<Entry>,
     directories: Vec<Entry>,
     others: Vec<Entry>,
-    filter: Filter,
-    recursive: bool,
 }
 
 impl DirEntries {
-    fn new(filter: Filter, recursive: bool) -> DirEntries {
+    fn new(filter: Filter, recursive: bool, show_raw_size: bool, iec_units: bool) -> DirEntries {
         return DirEntries {
             files: Vec::new(),
             directories: Vec::new(),
@@ -133,6 +139,8 @@ impl DirEntries {
             max_size_width: 0,
             filter: filter,
             recursive: recursive,
+            show_raw_byte_size: show_raw_size,
+            iec_units,
         };
     }
 
@@ -141,14 +149,16 @@ impl DirEntries {
         match meta_result {
             Err(_) => (),
             Ok(t) => {
-                let mut entry = Entry::new(item);
+                let mut entry = Entry::new(item, self.show_raw_byte_size, self.iec_units);
                 if self.filter != Filter::Files && t.is_dir() && self.recursive {
                     entry.len += fs::read_dir(&item.path())
                         .and_then(|dir| dir.fold(Ok(0), rec_walk))
                         .map_or(0, |sz| sz);
-                    entry.size_string = format_bytes(entry.len)
+                    entry.size_string = format_bytes(entry.len, self.show_raw_byte_size, self.iec_units);
                 }
+
                 self.max_size_width = max(self.max_size_width, entry.size_string.len());
+
                 if self.filter != Filter::Dirs && t.is_file() {
                     self.files.push(entry);
                 } else if self.filter != Filter::Files && t.is_dir() {
@@ -204,6 +214,8 @@ fn main() {
     let mut sort_choice: Comp = compare_name_asc;
     let mut filter: Filter = Filter::All;
     let mut recursive: bool = false;
+    let mut show_raw_size: bool = false;
+    let mut iec_units: bool = std::env::consts::OS == "windows";
     let mut next = 0;
     if args.len() > 0 {
         if args[next] == "-h" || args[next] == "--help" {
@@ -215,6 +227,9 @@ Options:
 -f, --files         Show only files.
 -d, --dirs          Show only directories.
 -r                  Get the size of subdirectories as well.
+-b, --bytes         Display the size in bytes instead of being human-readable.
+-i, --iec, --1024   Display sizes in IEC units (1024 bytes per kilobyte). Default if run on Windows.
+--1000              Display sizes in SI units (1000 bytes per kilobyte). Default if run on non-Windows.
 -n                  Do not get the size of subdirectories.
 -s <order>          Set the sort order. Acceptable options are:
                       'na': By name, ascending (default).
@@ -255,6 +270,12 @@ Options:
                 recursive = true;
             } else if args[next] == "-n" {
                 recursive = false;
+            } else if args[next] == "-b" || args[next] == "--bytes" {
+                show_raw_size = true;
+            } else if args[next] == "-i" || args[next] == "--1024" || args[next] == "--iec" {
+                iec_units = true;
+            } else if args[next] == "--1000" {
+                iec_units = false;
             } else {
                 eprintln!("unrecognised argument '{}'", args[next]);
                 exit(1);
@@ -278,7 +299,7 @@ Options:
     }
 
     let res = fs::read_dir(".")
-        .and_then(|v| v.fold(Ok(DirEntries::new(filter, recursive)), walk))
+        .and_then(|v| v.fold(Ok(DirEntries::new(filter, recursive, show_raw_size, iec_units)), walk))
         .map(|mut entries| {
             entries.directories.sort_by(sort_choice);
             entries.files.sort_by(sort_choice);
@@ -332,16 +353,15 @@ Options:
                         output
                     }
                     true => {
-                        let string_version = &entry.size_string;
                         let (smaller, larger) = {
-                            if entries.max_size_width <= string_version.len() {
-                                (entries.max_size_width, string_version.len())
+                            if entries.max_size_width <= entry.size_string.len() {
+                                (entries.max_size_width, entry.size_string.len())
                             } else {
-                                (string_version.len(), entries.max_size_width)
+                                (entry.size_string.len(), entries.max_size_width)
                             }
                         };
                         let padding = " ".repeat(larger - smaller);
-                        let output = format!("{padding}{string_version}");
+                        let output = format!("{padding}{}", entry.size_string);
                         output
                     }
                 };
@@ -359,16 +379,15 @@ Options:
             entries.files.iter().for_each(|entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
                 let size: String = {
-                    let string_version = &entry.size_string;
                     let (smaller, larger) = {
-                        if entries.max_size_width <= string_version.len() {
-                            (entries.max_size_width, string_version.len())
+                        if entries.max_size_width <= entry.size_string.len() {
+                            (entries.max_size_width, entry.size_string.len())
                         } else {
-                            (string_version.len(), entries.max_size_width)
+                            (entry.size_string.len(), entries.max_size_width)
                         }
                     };
                     let padding = " ".repeat(larger - smaller);
-                    let output = format!("{padding}{string_version}");
+                    let output = format!("{padding}{}", entry.size_string);
                     output
                 };
 
@@ -386,16 +405,15 @@ Options:
                 let size_string = match entry.len {
                     0 => " ".repeat(entries.max_size_width),
                     _ => {
-                        let string_version = &entry.size_string;
                         let (smaller, larger) = {
-                            if entries.max_size_width <= string_version.len() {
-                                (entries.max_size_width, string_version.len())
+                            if entries.max_size_width <= entry.size_string.len() {
+                                (entries.max_size_width, entry.size_string.len())
                             } else {
-                                (string_version.len(), entries.max_size_width)
+                                (entry.size_string.len(), entries.max_size_width)
                             }
                         };
                         let padding = " ".repeat(larger - smaller);
-                        let output = format!("{padding}{string_version}");
+                        let output = format!("{padding}{}", entry.size_string);
                         output
                     }
                 };
