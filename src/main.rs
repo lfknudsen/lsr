@@ -30,7 +30,7 @@ fn format_bytes(sz: EntrySize, show_raw_bytes: bool, iec_units: bool) -> String 
     } else {
         let s = humanize_bytes_decimal!(sz);
         if s.ends_with(" B") {
-            return s.replacen(" B", "   B", 1);
+            return s.replacen(" B", "  B", 1);
         }
         return s.to_string();
     };
