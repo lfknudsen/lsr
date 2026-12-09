@@ -310,6 +310,11 @@ Options:
         })
         .map(|entries| {
             if pretty_print {
+                if entries.directories.len() == 0 && entries.files.len() == 0 && entries.others.len() == 0 {
+                    println!("Directory is empty.");
+                    exit(0);
+                }
+
                 let (smaller, larger) = {
                     if entries.max_size_width <= "SIZE".len() {
                         (entries.max_size_width, "SIZE".len())
