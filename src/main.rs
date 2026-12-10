@@ -370,12 +370,9 @@ fn main() {
                     HEADER_NAME
                 );
                 println!(
-                    "\r{}\n{}{}{}{}{}",
-                    header,
+                    "\r{header}\n{}{BORDER_DELIM}{}{BORDER_DELIM}{}",
                     LINE.repeat(header_size.len()),
-                    BORDER_DELIM,
                     LINE.repeat(TIME_FMT_LENGTH),
-                    BORDER_DELIM,
                     LINE.repeat(HEADER_NAME.len() * 4)
                 );
             }
@@ -403,14 +400,8 @@ fn main() {
                     }
                 };
                 println!(
-                    "{}{}{}{:<}{}{}{}",
-                    size,
-                    COLUMN,
+                    "{size}{COLUMN}{}{COLUMN}{dir_colour}{entry}{reset}",
                     mod_time.format(TIME_FMT),
-                    COLUMN,
-                    dir_colour,
-                    entry,
-                    reset,
                 );
             });
             entries.files.iter().for_each(|entry| {
@@ -429,12 +420,8 @@ fn main() {
                 };
 
                 println!(
-                    "{}{}{}{}{:<}",
-                    size,
-                    COLUMN,
+                    "{size}{COLUMN}{}{COLUMN}{entry}",
                     mod_time.format(TIME_FMT),
-                    COLUMN,
-                    entry,
                 );
             });
             entries.others.iter().for_each(|entry| {
@@ -455,20 +442,14 @@ fn main() {
                     }
                 };
                 println!(
-                    "{}{}{}{:<}{}{}{}",
-                    size_string,
-                    COLUMN,
+                    "{size_string}{COLUMN}{}{COLUMN}{other_colour}{entry}{reset}",
                     mod_time.format(TIME_FMT),
-                    COLUMN,
-                    other_colour,
-                    entry,
-                    reset,
                 );
             });
         });
     match res {
         Err(v) => {
-            eprintln!("{}", v);
+            eprintln!("{v}");
             exit(1);
         }
         _ => (),
