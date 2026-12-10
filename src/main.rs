@@ -150,13 +150,19 @@ struct DirEntries {
     recursive: bool,
     show_raw_byte_size: bool,
     iec_units: bool,
+    only_names: bool,
     files: Vec<Entry>,
     directories: Vec<Entry>,
     others: Vec<Entry>,
 }
 
 impl DirEntries {
-    fn new(filter: Filter, recursive: bool, show_raw_size: bool, iec_units: bool) -> DirEntries {
+    fn new(filter: Filter,
+           recursive: bool,
+           show_raw_size: bool,
+           iec_units: bool,
+           only_names: bool
+    ) -> DirEntries {
         return DirEntries {
             files: Vec::new(),
             directories: Vec::new(),
@@ -165,7 +171,8 @@ impl DirEntries {
             filter: filter,
             recursive: recursive,
             show_raw_byte_size: show_raw_size,
-            iec_units,
+            iec_units: iec_units,
+            only_names: only_names,
         };
     }
 
@@ -241,6 +248,7 @@ fn main() {
     let mut recursive: bool = false;
     let mut show_raw_size: bool = false;
     let mut iec_units: bool = std::env::consts::OS == "windows";
+    let mut only_names = false;
     let mut next = 0;
     if args.len() > 0 {
         if args[next] == "-h" || args[next] == "--help" {
@@ -272,7 +280,7 @@ fn main() {
             } else if args[next] == "-r" {
                 recursive = true;
             } else if args[next] == "-n" {
-                recursive = false;
+                only_names = true;
             } else if args[next] == "-b" || args[next] == "--bytes" {
                 show_raw_size = true;
             } else if args[next] == "-i" || args[next] == "--1024" || args[next] == "--iec" {
@@ -286,6 +294,18 @@ fn main() {
             next += 1;
         }
     }
+
+    if only_names {
+        recursive = false;
+    }
+
+    let state = DirEntries::new(
+        filter,
+        recursive,
+        show_raw_size,
+        iec_units,
+        only_names,
+    );
 
     let pretty_print = std::io::stdout().is_terminal();
     if recursive && pretty_print {
@@ -302,7 +322,7 @@ fn main() {
     }
 
     let res = fs::read_dir(".")
-        .and_then(|v| v.fold(Ok(DirEntries::new(filter, recursive, show_raw_size, iec_units)), walk))
+        .and_then(|v| v.fold(Ok(state), walk))
         .map(|mut entries| {
             entries.directories.sort_by(sort_choice);
             entries.files.sort_by(sort_choice);
