@@ -10,6 +10,31 @@ use std::{
     time::SystemTime,
 };
 
+const HELP_TEXT: &str = "Usage: lsr [OPTIONS]
+     
+Options:
+-h, --help          Print this help message and exit.
+-f, --files         Show only files.
+-d, --dirs          Show only directories.
+-r                  Get the size of subdirectories as well.
+-n                  Print only names (akin to basic `ls`).
+-b, --bytes         Display the size in bytes instead of being human-readable.
+-i, --iec, --1024   Display sizes in IEC units (1024 bytes per kilobyte).
+                    Defaults to true if run on Windows.
+--1000              Display sizes in SI units (1000 bytes per kilobyte).
+                    Defaults to true if run on non-Windows.
+-s <order>          Set the sort order. Acceptable options are:
+                      'na': By name, ascending (default).
+                      'nd': By name, descending.
+                      'sa': By size, ascending.
+                      'sd': By size, descending.
+                      'ma': By last modification time, ascending.
+                      'md': By last modification time, descending.
+                      'ca': By creation time, ascending.
+                      'cd': By creation time, descending.
+";
+
+
 type Comp = fn(&Entry, &Entry) -> Ordering;
 
 const TIME_FMT: &str = "%Y-%m-%d %H:%M";
@@ -219,31 +244,7 @@ fn main() {
     let mut next = 0;
     if args.len() > 0 {
         if args[next] == "-h" || args[next] == "--help" {
-            println!(
-                "Usage: lsr [OPTIONS]
-     
-Options:
--h, --help          Print this help message and exit.
--f, --files         Show only files.
--d, --dirs          Show only directories.
--r                  Get the size of subdirectories as well.
--n                  Do not get the size of subdirectories.
--b, --bytes         Display the size in bytes instead of being human-readable.
--i, --iec, --1024   Display sizes in IEC units (1024 bytes per kilobyte).
-                    Defaults to true if run on Windows.
---1000              Display sizes in SI units (1000 bytes per kilobyte).
-                    Defaults to true if run on non-Windows.
--s <order>          Set the sort order. Acceptable options are:
-                      'na': By name, ascending (default).
-                      'nd': By name, descending.
-                      'sa': By size, ascending.
-                      'sd': By size, descending.
-                      'ma': By last modification time, ascending.
-                      'md': By last modification time, descending.
-                      'ca': By creation time, ascending.
-                      'cd': By creation time, descending.
-"
-            );
+            println!("{HELP_TEXT}");
             exit(0);
         }
 
@@ -251,7 +252,7 @@ Options:
             if args[next] == "-s" {
                 next += 1;
                 if args.len() == next {
-                    eprintln!("missing a sorting type after argument #{}", next);
+                    eprint!("missing a sorting type after argument #{}", next);
                     exit(1);
                 }
                 sort_choice = match args[next].as_str() {
