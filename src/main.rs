@@ -17,7 +17,7 @@ Options:
 -f, --files         Show only files.
 -d, --dirs          Show only directories.
 -r                  Get the size of subdirectories as well.
--n                  Print only names (akin to basic `ls`).
+-n                  Print only names. If set, overrides -r.
 -b, --bytes         Display the size in bytes instead of being human-readable.
 -i, --iec, --1024   Display sizes in IEC units (1024 bytes per kilobyte).
                     Defaults to true if run on Windows.
@@ -169,7 +169,7 @@ impl DirEntries {
             others: Vec::new(),
             max_size_width: 0,
             filter: filter,
-            recursive: recursive,
+            recursive: recursive && !only_names,
             show_raw_byte_size: show_raw_size,
             iec_units: iec_units,
             only_names: only_names,
@@ -295,10 +295,6 @@ fn main() {
         }
     }
 
-    if only_names {
-        recursive = false;
-    }
-
     let state = DirEntries::new(
         filter,
         recursive,
@@ -308,7 +304,7 @@ fn main() {
     );
 
     let pretty_print = std::io::stdout().is_terminal();
-    if recursive && pretty_print {
+    if state.recursive && pretty_print {
         print!("Computing...");
         _ = io::stdout().flush();
     }
