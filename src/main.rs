@@ -330,6 +330,19 @@ fn main() {
             entries
         })
         .map(|entries| {
+            if entries.only_names {
+                entries.directories.iter().for_each(|entry: &Entry| {
+                    println!("{dir_colour}{entry}{reset}");
+                });
+                entries.files.iter().for_each(|entry: &Entry| {
+                    println!("{entry}");
+                });
+                entries.others.iter().for_each(|entry: &Entry| {
+                    println!("{other_colour}{entry}{reset}");
+                });
+                exit(0);
+            }
+
             if pretty_print {
                 if entries.directories.len() == 0 && entries.files.len() == 0 && entries.others.len() == 0 {
                     println!("Directory is empty.");

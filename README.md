@@ -39,7 +39,7 @@ Options:
 -f, --files         Show only files.
 -d, --dirs          Show only directories.
 -r                  Get the size of subdirectories as well.
--n                  Do not get the size of subdirectories.
+-n                  Only print names. If set, this overrides -r.
 -b, --bytes         Display the size in bytes instead of being human-readable.
 -i, --iec, --1024   Display sizes in IEC units (1024 bytes per kilobyte).
                     Defaults to true if run on Windows.
