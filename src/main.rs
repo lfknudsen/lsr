@@ -361,19 +361,19 @@ fn main() {
             entries
         })
         .map(|entries| {
-            let _ = io::stdout().lock();
+            let mut out = io::stdout().lock();
             if entries.only_names {
                 if entries.recursive && pretty_print {
-                    print!("\r                    \r");
+                    _ = write!(out, "\r                    \r");
                 }
                 entries.directories.iter().for_each(|entry: &Entry| {
-                    println!("{dir_colour}{entry}{reset}");
+                    _ = write!(out, "{dir_colour}{entry}{reset}");
                 });
                 entries.files.iter().for_each(|entry: &Entry| {
-                    println!("{entry}");
+                    _ = writeln!(out, "{entry}");
                 });
                 entries.others.iter().for_each(|entry: &Entry| {
-                    println!("{other_colour}{entry}{reset}");
+                    _ = writeln!(out, "{other_colour}{entry}{reset}");
                 });
                 exit(0);
             }
@@ -383,7 +383,7 @@ fn main() {
                     && entries.files.len() == 0
                     && entries.others.len() == 0
                 {
-                    println!("Directory is empty.");
+                    _ = writeln!(out, "Directory is empty.");
                     exit(0);
                 }
 
@@ -411,7 +411,8 @@ fn main() {
                     HEADER_DELIM,
                     HEADER_NAME
                 );
-                println!(
+                _ = writeln!(
+                    out,
                     "\r{header}\n{}{BORDER_DELIM}{}{BORDER_DELIM}{}",
                     LINE.repeat(header_size.len()),
                     LINE.repeat(TIME_FMT_LENGTH),
@@ -441,7 +442,8 @@ fn main() {
                         output
                     }
                 };
-                println!(
+                _ = writeln!(
+                    out,
                     "{size}{COLUMN}{}{COLUMN}{dir_colour}{entry}{reset}",
                     mod_time.format(TIME_FMT),
                 );
@@ -461,7 +463,11 @@ fn main() {
                     output
                 };
 
-                println!("{size}{COLUMN}{}{COLUMN}{entry}", mod_time.format(TIME_FMT),);
+                _ = writeln!(
+                    out,
+                    "{size}{COLUMN}{}{COLUMN}{entry}",
+                    mod_time.format(TIME_FMT),
+                );
             });
             entries.others.iter().for_each(|entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
@@ -480,7 +486,8 @@ fn main() {
                         output
                     }
                 };
-                println!(
+                _ = writeln!(
+                    out,
                     "{size_string}{COLUMN}{}{COLUMN}{other_colour}{entry}{reset}",
                     mod_time.format(TIME_FMT),
                 );
