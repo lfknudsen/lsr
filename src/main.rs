@@ -17,7 +17,7 @@ Options:
 -f, --files         Show only files.
 -d, --dirs          Show only directories.
 -r                  Get the size of subdirectories as well.
--n                  Print only names. If set, overrides -r.
+-n                  Print only names.
 -b, --bytes         Display the size in bytes instead of being human-readable.
 -i, --iec, --1024   Display sizes in IEC units (1024 bytes per kilobyte).
                     Defaults to true if run on Windows.
@@ -33,7 +33,6 @@ Options:
                       'ca': By creation time, ascending.
                       'cd': By creation time, descending.
 ";
-
 
 type Comp = fn(&Entry, &Entry) -> Ordering;
 
@@ -157,11 +156,12 @@ struct DirEntries {
 }
 
 impl DirEntries {
-    fn new(filter: Filter,
-           recursive: bool,
-           show_raw_size: bool,
-           iec_units: bool,
-           only_names: bool
+    fn new(
+        filter: Filter,
+        recursive: bool,
+        show_raw_size: bool,
+        iec_units: bool,
+        only_names: bool,
     ) -> DirEntries {
         return DirEntries {
             files: Vec::new(),
@@ -169,7 +169,7 @@ impl DirEntries {
             others: Vec::new(),
             max_size_width: 0,
             filter: filter,
-            recursive: recursive && !only_names,
+            recursive: recursive,
             show_raw_byte_size: show_raw_size,
             iec_units: iec_units,
             only_names: only_names,
@@ -186,7 +186,8 @@ impl DirEntries {
                     entry.len += fs::read_dir(&item.path())
                         .and_then(|dir| dir.fold(Ok(0), rec_walk))
                         .map_or(0, |sz| sz);
-                    entry.size_string = format_bytes(entry.len, self.show_raw_byte_size, self.iec_units);
+                    entry.size_string =
+                        format_bytes(entry.len, self.show_raw_byte_size, self.iec_units);
                 }
 
                 self.max_size_width = max(self.max_size_width, entry.size_string.len());
@@ -340,7 +341,10 @@ fn main() {
             }
 
             if pretty_print {
-                if entries.directories.len() == 0 && entries.files.len() == 0 && entries.others.len() == 0 {
+                if entries.directories.len() == 0
+                    && entries.files.len() == 0
+                    && entries.others.len() == 0
+                {
                     println!("Directory is empty.");
                     exit(0);
                 }
