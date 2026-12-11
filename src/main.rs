@@ -336,13 +336,7 @@ fn main() {
         next += 1;
     }
 
-    let state = DirEntries::new(
-        filter,
-        recursive,
-        show_raw_size,
-        iec_units,
-        only_names,
-    );
+    let state = DirEntries::new(filter, recursive, show_raw_size, iec_units, only_names);
 
     let pretty_print = std::io::stdout().is_terminal();
     if state.recursive && pretty_print {
@@ -368,6 +362,9 @@ fn main() {
         })
         .map(|entries| {
             if entries.only_names {
+                if entries.recursive && pretty_print {
+                    print!("\r                    \r");
+                }
                 entries.directories.iter().for_each(|entry: &Entry| {
                     println!("{dir_colour}{entry}{reset}");
                 });
@@ -463,10 +460,7 @@ fn main() {
                     output
                 };
 
-                println!(
-                    "{size}{COLUMN}{}{COLUMN}{entry}",
-                    mod_time.format(TIME_FMT),
-                );
+                println!("{size}{COLUMN}{}{COLUMN}{entry}", mod_time.format(TIME_FMT),);
             });
             entries.others.iter().for_each(|entry| {
                 let mod_time: DateTime<Local> = entry.modified_at.into();
