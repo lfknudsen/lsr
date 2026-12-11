@@ -250,50 +250,88 @@ fn main() {
     let mut show_raw_size: bool = false;
     let mut iec_units: bool = std::env::consts::OS == "windows";
     let mut only_names = false;
+
     let mut next = 0;
-    if args.len() > 0 {
-        if args[next] == "-h" || args[next] == "--help" {
-            println!("{HELP_TEXT}");
-            exit(0);
+    while next < args.len() {
+        let arg = args[next].chars().collect::<Vec<char>>();
+        if arg.len() < 2 || arg[0] != '-' {
+            eprintln!("unrecognised argument '{}'", args[next]);
+            exit(1);
         }
 
-        while args.len() > next {
-            if args[next] == "-s" {
-                next += 1;
-                if args.len() == next {
-                    eprint!("missing a sorting type after argument #{}", next);
+        if arg[1] == '-' {
+            match args[next].as_str() {
+                "--help" => {
+                    print!("{HELP_TEXT}");
+                    exit(0);
+                }
+                "--files" => filter = Filter::Files,
+                "--dirs" => filter = Filter::Dirs,
+                "--bytes" => show_raw_size = true,
+                "--1024" | "--iec" => iec_units = true,
+                "--1000" => iec_units = false,
+                "--sort" => {
+                    next += 1;
+                    if args.len() == next {
+                        eprint!("missing a sorting type after argument #{}", next);
+                        exit(1);
+                    }
+                    sort_choice = match args[next].as_str() {
+                        "nd" => compare_name_des,
+                        "sa" => compare_size_asc,
+                        "sd" => compare_size_des,
+                        "ma" => compare_mod_time_asc,
+                        "md" => compare_mod_time_des,
+                        "ca" => compare_create_time_asc,
+                        "cd" => compare_create_time_des,
+                        _ => compare_name_asc,
+                    };
+                }
+                _ => {
+                    eprintln!("unrecognised argument '{}'", args[next]);
                     exit(1);
                 }
-                sort_choice = match args[next].as_str() {
-                    "nd" => compare_name_des,
-                    "sa" => compare_size_asc,
-                    "sd" => compare_size_des,
-                    "ma" => compare_mod_time_asc,
-                    "md" => compare_mod_time_des,
-                    "ca" => compare_create_time_asc,
-                    "cd" => compare_create_time_des,
-                    _ => compare_name_asc,
-                };
-            } else if args[next] == "-f" || args[next] == "--files" {
-                filter = Filter::Files;
-            } else if args[next] == "-d" || args[next] == "--dirs" {
-                filter = Filter::Dirs;
-            } else if args[next] == "-r" {
-                recursive = true;
-            } else if args[next] == "-n" {
-                only_names = true;
-            } else if args[next] == "-b" || args[next] == "--bytes" {
-                show_raw_size = true;
-            } else if args[next] == "-i" || args[next] == "--1024" || args[next] == "--iec" {
-                iec_units = true;
-            } else if args[next] == "--1000" {
-                iec_units = false;
-            } else {
-                eprintln!("unrecognised argument '{}'", args[next]);
-                exit(1);
             }
-            next += 1;
+        } else {
+            let mut n = 1;
+            while n < arg.len() {
+                match arg[n] {
+                    'h' => {
+                        print!("{HELP_TEXT}");
+                        exit(0);
+                    }
+                    'f' => filter = Filter::Files,
+                    'd' => filter = Filter::Dirs,
+                    'r' => recursive = true,
+                    'n' => only_names = true,
+                    'b' => show_raw_size = true,
+                    'i' => iec_units = true,
+                    's' => {
+                        next += 1;
+                        if args.len() == next {
+                            eprint!("missing a sorting type after argument #{}", next);
+                            exit(1);
+                        }
+                        sort_choice = match args[next].as_str() {
+                            "nd" => compare_name_des,
+                            "sa" => compare_size_asc,
+                            "sd" => compare_size_des,
+                            "ma" => compare_mod_time_asc,
+                            "md" => compare_mod_time_des,
+                            "ca" => compare_create_time_asc,
+                            "cd" => compare_create_time_des,
+                            _ => compare_name_asc,
+                        };
+                    }
+                    _ => {
+                        eprintln!("unrecognised argument '{}'", args[next]);
+                        exit(1);
+                    }
+                }
+                n += 1;
+            }
         }
+        next += 1;
     }
 
     let state = DirEntries::new(
