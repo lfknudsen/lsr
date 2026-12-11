@@ -361,6 +361,7 @@ fn main() {
             entries
         })
         .map(|entries| {
+            let _ = io::stdout().lock();
             if entries.only_names {
                 if entries.recursive && pretty_print {
                     print!("\r                    \r");
