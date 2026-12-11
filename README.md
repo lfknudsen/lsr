@@ -35,25 +35,25 @@ Then move the output binary file in `target/release` to a location on your PATH.
 Usage: lsr [OPTIONS]
 
 Options:
--h, --help          Print this help message and exit.
--f, --files         Show only files.
--d, --dirs          Show only directories.
--r                  Get the size of subdirectories as well.
--n                  Only print names.
--b, --bytes         Display the size in bytes instead of being human-readable.
--i, --iec, --1024   Display sizes in IEC units (1024 bytes per kilobyte).
-                    Defaults to true if run on Windows.
---1000              Display sizes in SI units (1000 bytes per kilobyte).
-                    Defaults to true if run on non-Windows.
--s <order>          Set the sort order. Acceptable options are:
-                      'na': By name, ascending (default).
-                      'nd': By name, descending.
-                      'sa': By size, ascending.
-                      'sd': By size, descending.
-                      'ma': By last modification time, ascending.
-                      'md': By last modification time, descending.
-                      'ca': By creation time, ascending.
-                      'cd': By creation time, descending.
+-h, --help                      Print this help message and exit.
+-f, --files                     Show only files.
+-d, --dirs                      Show only directories.
+-r, --recurse, --recursive      Get the size of subdirectories as well.
+-n, --names                     Only print names.
+-b, --bytes                     Display the size in bytes instead of being human-readable.
+-i, --iec, --1024               Display sizes in IEC units (1024 bytes per kilobyte).
+                                Defaults to true if run on Windows.
+--1000                          Display sizes in SI units (1000 bytes per kilobyte).
+                                Defaults to true if run on non-Windows.
+-s <order>                      Set the sort order. Acceptable options are:
+                                  'na': By name, ascending (default).
+                                  'nd': By name, descending.
+                                  'sa': By size, ascending.
+                                  'sd': By size, descending.
+                                  'ma': By last modification time, ascending.
+                                  'md': By last modification time, descending.
+                                  'ca': By creation time, ascending.
+                                  'cd': By creation time, descending.
 ```
 
 

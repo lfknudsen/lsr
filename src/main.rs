@@ -13,25 +13,25 @@ use std::{
 const HELP_TEXT: &str = "Usage: lsr [OPTIONS]
      
 Options:
--h, --help          Print this help message and exit.
--f, --files         Show only files.
--d, --dirs          Show only directories.
--r                  Get the size of subdirectories as well.
--n                  Print only names.
--b, --bytes         Display the size in bytes instead of being human-readable.
--i, --iec, --1024   Display sizes in IEC units (1024 bytes per kilobyte).
-                    Defaults to true if run on Windows.
---1000              Display sizes in SI units (1000 bytes per kilobyte).
-                    Defaults to true if run on non-Windows.
--s <order>          Set the sort order. Acceptable options are:
-                      'na': By name, ascending (default).
-                      'nd': By name, descending.
-                      'sa': By size, ascending.
-                      'sd': By size, descending.
-                      'ma': By last modification time, ascending.
-                      'md': By last modification time, descending.
-                      'ca': By creation time, ascending.
-                      'cd': By creation time, descending.
+-h, --help                      Print this help message and exit.
+-f, --files                     Show only files.
+-d, --dirs                      Show only directories.
+-r, --recurse, --recursive      Get the size of subdirectories as well.
+-n, --names                     Print only names.
+-b, --bytes                     Display the size in bytes instead of being human-readable.
+-i, --iec, --1024               Display sizes in IEC units (1024 bytes per kilobyte).
+                                    Defaults to true if run on Windows.
+--si, --1000                    Display sizes in SI units (1000 bytes per kilobyte).
+                                    Defaults to true if run on non-Windows.
+-s, --sort <order>              Set the sort order. Acceptable options are:
+                                  'na': By name, ascending (default).
+                                  'nd': By name, descending.
+                                  'sa': By size, ascending.
+                                  'sd': By size, descending.
+                                  'ma': By last modification time, ascending.
+                                  'md': By last modification time, descending.
+                                  'ca': By creation time, ascending.
+                                  'cd': By creation time, descending.
 ";
 
 type Comp = fn(&Entry, &Entry) -> Ordering;
@@ -267,9 +267,11 @@ fn main() {
                 }
                 "--files" => filter = Filter::Files,
                 "--dirs" => filter = Filter::Dirs,
+                "--recurse" | "--recursive" => recursive = true,
+                "--names" => only_names = true,
                 "--bytes" => show_raw_size = true,
                 "--1024" | "--iec" => iec_units = true,
-                "--1000" => iec_units = false,
+                "--si" | "--1000" => iec_units = false,
                 "--sort" => {
                     next += 1;
                     if args.len() == next {
